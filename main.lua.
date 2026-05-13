@@ -1,0 +1,194 @@
+local WindUI = loadstring(game:HttpGet(
+  "https://raw.githubusercontent.com/Footagesus/WindUI/main/dist/main.lua"
+))()
+
+-- 1. สร้างหน้าต่างหลัก (เปลี่ยนชื่อเป็น ML HUB)
+local Window = WindUI:CreateWindow({
+  Title = "ML HUB",
+  Icon = "shield",
+  Theme = "Dark",
+  Author = "รุ่นมือถือ",
+  AccentColor = Color3.fromRGB(170, 0, 255),
+})
+
+-- 2. สร้างแท็บเมนูต่างๆ
+local MainTab = Window:Tab({ Title = "หน้าหลัก", Icon = "home" })
+local PlayerTab = Window:Tab({ Title = "ตัวละคร", Icon = "user" })
+local TrollTab = Window:Tab({ Title = "สายเกรียน", Icon = "skull" })
+local WorldTab = Window:Tab({ Title = "โลก & วาร์ป", Icon = "globe" })
+
+--- ### [ ระบบปุ่มเปิด-ปิด UI 😁 ม่วง-ฟ้า ] ### ---
+local uiVisible = true
+local ToggleGui = Instance.new("ScreenGui", game:GetService("CoreGui"))
+local ToggleButton = Instance.new("TextButton", ToggleGui)
+local Corner = Instance.new("UICorner", ToggleButton)
+local Gradient = Instance.new("UIGradient", ToggleButton)
+
+ToggleButton.Size = UDim2.new(0, 65, 0, 65)
+ToggleButton.Position = UDim2.new(0, 15, 0.5, -32)
+ToggleButton.Text = "😁"
+ToggleButton.TextSize = 38
+ToggleButton.Draggable = true
+ToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+Gradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(170, 0, 255)), 
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 170, 255))
+})
+Corner.CornerRadius = UDim.new(0, 18)
+
+ToggleButton.MouseButton1Click:Connect(function()
+    uiVisible = not uiVisible
+    Window:SetVisible(uiVisible)
+end)
+
+--- ### [ หน้าตัวละคร: ความเร็ว & ความปลอดภัย ] ### ---
+local MoveSection = PlayerTab:Section({ Title = "การเคลื่อนที่ & ความปลอดภัย" })
+
+MoveSection:Toggle({
+    Title = "กระโดด 2 ชั้น",
+    Desc = "ช่วยให้กระโดดกลางอากาศได้อีกครั้ง",
+    Value = false,
+    Callback = function(state) _G.DoubleJumpEnabled = state end,
+})
+
+local speedGlitchValue = 0
+MoveSection:Slider({
+    Title = "สปีดกริช (0-200)",
+    Desc = "สไลด์วาร์ปไปกับพื้น (ห้ามเกิน 200)",
+    Min = 0, Max = 200, Default = 0,
+    Callback = function(v) speedGlitchValue = v end,
+})
+
+MoveSection:Toggle({
+    Title = "ระบบกันตกแมพ",
+    Desc = "วาร์ปกลับเข้าแมพที่เล่นอยู่ทันทีเมื่อตกแมพ",
+    Value = true,
+    Callback = function(state) _G.AntiVoid = state end,
+})
+
+MoveSection:Slider({
+    Title = "ความเร็วเดินปกติ",
+    Min = 16, Max = 150, Default = 16,
+    Callback = function(v) if game.Players.LocalPlayer.Character then game.Players.LocalPlayer.Character.Humanoid.WalkSpeed = v end end
+})
+
+--- ### [ หน้าสายเกรียน: ระบบดีดคน (Target Fling) ] ### ---
+local TrollSection = TrollTab:Section({ Title = "ระบบดีดคน (Target Fling)" })
+local selectedPlayer = nil
+
+local PlayerDropdown = TrollSection:Dropdown({
+    Title = "เลือกรายชื่อเป้าหมาย",
+    Multi = false,
+    Options = {},
+    Callback = function(v) selectedPlayer = v end,
+})
+
+TrollSection:Button({
+    Title = "🚀 สั่งดีดเป้าหมาย (Fling)",
+    Desc = "วาร์ปไปดีดจนกว่าจะตายแล้ววาร์ปกลับ",
+    Callback = function()
+        local target = game.Players:FindFirstChild(selectedPlayer or "")
+        local lp = game.Players.LocalPlayer
+        if target and target.Character and lp.Character then
+            local hrp = lp.Character.HumanoidRootPart
+            local targetHrp = target.Character.HumanoidRootPart
+            local oldPos = hrp.CFrame
+            local flingTime = 0
+            WindUI:Notify({Title = "ML HUB", Content = "กำลังดีด: " .. selectedPlayer, Duration = 2})
+            while target.Character and target.Character.Humanoid.Health > 0 and flingTime < 3 do
+                hrp.CFrame = targetHrp.CFrame
+                hrp.Velocity = Vector3.new(5000, 5000, 5000)
+                hrp.RotVelocity = Vector3.new(0, 5000, 0)
+                task.wait(0.01)
+                flingTime = flingTime + 0.01
+            end
+            hrp.Velocity = Vector3.new(0, 0, 0)
+            hrp.CFrame = oldPos
+            WindUI:Notify({Title = "สำเร็จ", Content = "ดีดเป้าหมายเรียบร้อย", Duration = 2})
+        end
+    end,
+})
+
+--- ### [ หน้าโลก & วาร์ป: ระบบวาร์ป ] ### ---
+local WarpSection = WorldTab:Section({ Title = "ระบบวาร์ป (Teleport)" })
+
+WarpSection:Button({
+    Title = "วาร์ปเข้าแมพที่เล่นอยู่",
+    Callback = function()
+        local currentMap = workspace:FindFirstChild("Normal") or workspace:FindFirstChild("Map")
+        local hrp = game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if hrp and currentMap then
+            hrp.CFrame = currentMap:GetModelCFrame() + Vector3.new(0, 10, 0)
+        end
+    end,
+})
+
+WarpSection:Button({
+    Title = "วาร์ปกลับล็อบบี้",
+    Callback = function()
+        local hrp = game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if hrp then hrp.CFrame = CFrame.new(-108.5, 145, 0.6) end
+    end,
+})
+
+--- ### [ หน้าหลัก: ESP ] ### ---
+local ESPSection = MainTab:Section({ Title = "ระบบการมองเห็น (ESP)" })
+ESPSection:Toggle({
+    Title = "เปิดการมองเห็น (Highlight)",
+    Value = false,
+    Callback = function(state)
+        _G.HighlightESP = state
+        task.spawn(function()
+            while _G.HighlightESP do
+                for _, p in pairs(game.Players:GetPlayers()) do
+                    if p ~= game.Players.LocalPlayer and p.Character then
+                        local h = p.Character:FindFirstChild("WindUI_Highlight") or Instance.new("Highlight", p.Character)
+                        h.Name = "WindUI_Highlight"
+                        h.FillColor = (p.Backpack:FindFirstChild("Knife") or p.Character:FindFirstChild("Knife")) and Color3.fromRGB(255,0,0) or (p.Backpack:FindFirstChild("Gun") or p.Character:FindFirstChild("Gun")) and Color3.fromRGB(0,0,255) or Color3.fromRGB(0,255,0)
+                    end
+                end
+                task.wait(1)
+            end
+        end)
+    end,
+})
+
+-- ### ระบบการทำงานเบื้องหลัง ###
+game:GetService("UserInputService").JumpRequest:Connect(function()
+    if _G.DoubleJumpEnabled then
+        local hum = game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid")
+        if hum and hum:GetState() == Enum.HumanoidStateType.Freefall and not _G.HasJumped then
+            _G.HasJumped = true
+            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+
+task.spawn(function()
+    while true do
+        local char = game.Players.LocalPlayer.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChild("Humanoid")
+        if hrp and hum and speedGlitchValue > 0 and hum.MoveDirection.Magnitude > 0 then
+            hrp.CFrame = hrp.CFrame + (hum.MoveDirection * (speedGlitchValue / 10))
+        end
+        if _G.AntiVoid and hrp and hrp.Position.Y < -40 then
+            local currentMap = workspace:FindFirstChild("Normal") or workspace:FindFirstChild("Map")
+            if currentMap then hrp.CFrame = currentMap:GetModelCFrame() + Vector3.new(0, 10, 0)
+            else hrp.CFrame = CFrame.new(-108.5, 145, 0.6) end
+        end
+        if hum and hum:GetState() == Enum.HumanoidStateType.Landed then _G.HasJumped = false end
+        task.wait(0.01)
+    end
+end)
+
+task.spawn(function()
+    while true do
+        local names = {}
+        for _, p in pairs(game.Players:GetPlayers()) do if p ~= game.Players.LocalPlayer then table.insert(names, p.Name) end end
+        PlayerDropdown:Refresh(names)
+        task.wait(5)
+    end
+end)
+
+WindUI:Notify({ Title = "ML HUB", Content = "ยินดีต้อนรับ! สคริปต์พร้อมใช้งานแล้ว", Duration = 5 })
